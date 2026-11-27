@@ -1,0 +1,40 @@
+name: Cerebras FREEWORLD design
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/cerebras-design.yml'
+permissions:
+  contents: read
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Generate implementation specification
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os,json,urllib.request,urllib.error,time
+          h={'Authorization':'Bearer '+os.environ['OPENROUTER_API_KEY'].strip(),'Content-Type':'application/json'}
+          def call(path,data=None):
+              with urllib.request.urlopen(urllib.request.Request('https://openrouter.ai/api/v1/'+path,headers=h,data=json.dumps(data).encode() if data else None),timeout=45) as r: return json.load(r)
+          models=call('models?providers=cerebras')['data']
+          for m in models[:3]:
+              try:
+                  t=time.monotonic()
+                  r=call('chat/completions',{'model':m['id'],'provider':{'only':['cerebras'],'allow_fallbacks':False,'max_price':{'prompt':2,'completion':5,'request':0}},'max_tokens':1200,'messages':[{'role':'user','content':'Write a concrete Unreal Engine 5 C++ implementation specification for a photorealistic 300 meter urban playable vertical slice. Include character movement, vehicle interaction, licensed asset manifest schema, performance acceptance tests and exact build prerequisites. Distinguish implemented work from proposals. No fictional test results.'}]})
+                  out=r['choices'][0]['message']['content']
+                  if not out: continue
+                  open('FREEWORLD-design.md','w').write(out)
+                  print('Provider:',r.get('provider'),'Model:',r.get('model'),'Seconds:',round(time.monotonic()-t,2),'Usage:',r.get('usage'))
+                  break
+              except urllib.error.HTTPError as e:
+                  print('Model unavailable:',m['id'],e.code)
+          else: raise SystemExit('No eligible Cerebras endpoint')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freeworld-design
+          path: FREEWORLD-design.md
