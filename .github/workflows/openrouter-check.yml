@@ -1,0 +1,29 @@
+name: OpenRouter connection check
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/openrouter-check.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Verify API key without generating tokens
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os, urllib.request, urllib.error
+          key = os.environ.get('OPENROUTER_API_KEY')
+          if not key:
+              raise SystemExit('Missing repository secret')
+          req = urllib.request.Request('https://openrouter.ai/api/v1/key', headers={'Authorization': 'Bearer ' + key})
+          try:
+              with urllib.request.urlopen(req, timeout=20) as response:
+                  print('OpenRouter authentication successful:', response.status)
+          except urllib.error.HTTPError as error:
+              raise SystemExit(f'OpenRouter HTTP {error.code}')
+          PY
