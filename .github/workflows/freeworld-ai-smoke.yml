@@ -27,7 +27,7 @@ jobs:
               req=urllib.request.Request('https://openrouter.ai/api/v1/'+path,headers=headers,data=None if data is None else json.dumps(data).encode())
               with urllib.request.urlopen(req,timeout=60) as r: return json.load(r)
           models=request('models')['data']
-          free=[m['id'] for m in models if m['id'].endswith(':free') and all(float(m.get('pricing',{}).get(k,1))==0 for k in ('prompt','completion','request'))]
+          free=[m['id'] for m in models if m['id'].endswith(':free') and all(float(m.get('pricing',{}).get(k,0))==0 for k in ('prompt','completion','request'))]
           if not free: raise SystemExit('No verified free model available; stopping without paid fallback')
           model=free[0]
           result=request('chat/completions',{'model':model,'messages':[{'role':'user','content':'Reply with exactly FREEWORLD_READY'}],'max_tokens':32,'provider':{'allow_fallbacks':False,'max_price':{'prompt':0,'completion':0,'request':0}}})
