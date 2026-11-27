@@ -1,0 +1,1 @@
+Fresh authentication check after repository secret rotation. No token generation.
